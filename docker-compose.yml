@@ -1,0 +1,24 @@
+services:
+  # The Secure Gateway
+  gateway:
+    image: nginx:latest
+    ports:
+      - "8443:443"
+    environment:
+      # Inject the secret key
+      - VENDOR_API_KEY=${VENDOR_API_KEY}
+      # Tell 20-envsubst-on-templates.sh where to output the result
+      - NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx
+    volumes:
+      # Mount the template to the templates directory
+      - ./nginx.conf.template:/etc/nginx/templates/nginx.conf.template:ro
+      # Mount certificates
+      - ./certs:/etc/nginx/certs:ro
+    depends_on:
+      - mock_vendor
+
+  # The Simulated External Vendor
+  mock_vendor:
+    build: .
+    expose:
+      - "8000"

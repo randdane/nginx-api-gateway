@@ -1,0 +1,42 @@
+events {}
+
+http {
+    server {
+        listen 443 ssl;
+        server_name gateway.local;
+
+        # --- 1. SSL / mTLS Configuration ---
+        ssl_certificate     /etc/nginx/certs/server.crt;
+        ssl_certificate_key /etc/nginx/certs/server.key;
+        
+        # The CA that verifies clients
+        ssl_client_certificate /etc/nginx/certs/ca.crt;
+        # CRITICAL: This forces the browser/script to present a cert
+        ssl_verify_client on; 
+
+        location / {
+            # Route to the upstream vendor
+            proxy_pass http://mock_vendor:8000;
+
+            # --- 2. Header Allowlisting (Security) ---
+            
+            # CLEAR ALL HEADERS from the client
+            proxy_pass_request_headers off;
+
+            # MANUALLY ADD BACK only what is safe/needed
+            proxy_set_header Content-Type $http_content_type;
+            proxy_set_header Accept $http_accept;
+            
+            # Forward the Content-Length (Required for POST requests)
+            proxy_set_header Content-Length $content_length;
+
+            # --- 3. Header Injection ---
+            
+            # Inject the Secret Vendor Key from Environment Variable
+            proxy_set_header Authorization "Bearer ${VENDOR_API_KEY}";
+            
+            # Pass the identity of the mTLS user (Optional, for logging)
+            proxy_set_header X-Authenticated-User $ssl_client_s_dn;
+        }
+    }
+}
